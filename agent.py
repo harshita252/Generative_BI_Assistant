@@ -11,16 +11,17 @@ import plotly.express as px
 from dateutil.relativedelta import relativedelta
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
+from langgraph.types import RetryPolicy
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 load_dotenv()
 
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free")
 
 PG_HOST = os.getenv("PG_HOST", "localhost")
 PG_PORT = os.getenv("PG_PORT", "5432")
@@ -37,7 +38,20 @@ DATABASE_URL = (
 )
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10)
 
-llm = ChatGoogleGenerativeAI(model=GEMINI_MODEL, google_api_key=GOOGLE_API_KEY, temperature=0)
+llm = ChatOpenAI(
+    model=OPENROUTER_MODEL,
+    api_key=OPENROUTER_API_KEY,
+    base_url="https://openrouter.ai/api/v1",
+    temperature=0,
+    default_headers={
+        "HTTP-Referer": "http://localhost:8501",
+        "X-Title": "Generative BI Enterprise Assistant",
+    },
+)
+
+LLM_RETRY_POLICY = RetryPolicy(
+    retry_on=Exception, max_attempts=5, initial_interval=5.0, backoff_factor=2.0
+)
 
 FORBIDDEN_PATTERN = re.compile(
     r"\b(DROP|DELETE|UPDATE|INSERT|ALTER|TRUNCATE|GRANT|REVOKE|CREATE)\b", re.IGNORECASE
@@ -65,14 +79,26 @@ SQL_SYSTEM_PROMPT = (
     "single plain-English sentence describing what the query does in business terms (for "
     "example, which tables it joins, what it filters, and what it aggregates), with no SQL "
     "keywords, markdown, or additional lines after it. "
-    "If the business question is genuinely ambiguous in a way that would materially change "
-    "the query or its results (for example, an undefined ranking measure like 'top products' "
-    "without specifying by revenue, units sold, or profit, or a vague relative time period "
-    "with no defined range), do not guess — instead respond with only a single line starting "
-    "with the literal text 'CLARIFICATION_NEEDED:' followed by one concise clarifying "
-    "question, and do not include any SQL code block or EXPLANATION line. Only do this when "
-    "a reasonable default interpretation does not exist; prefer answering directly whenever "
-    "one does.\n\nDatabase schema:\n{schema}"
+    "If a question does not specify how many results to return (for example, 'top products' "
+    "with no number given), default to 10 without asking — never ask a clarifying question "
+    "just to pin down a row count. "
+    "If the business question is genuinely ambiguous about which METRIC to rank or aggregate "
+    "by, in a way that would materially change the query or its results (for example, 'top "
+    "products' without specifying by revenue, units sold, or order count — only ever propose "
+    "metrics that actually exist in the schema below; this dataset has no cost data, so never "
+    "propose or compute a profit/margin metric), or if it references a vague relative time "
+    "period with no defined range, do not guess — instead respond with only a single line "
+    "starting with the literal text 'CLARIFICATION_NEEDED:' followed by one concise "
+    "clarifying question about the metric or timeframe (never about row count), and do not "
+    "include any SQL code block or EXPLANATION line. Only do this when a reasonable default "
+    "interpretation does not exist; prefer answering directly whenever one does. "
+    "This database is a fixed historical snapshot of real e-commerce orders; it is not live "
+    "and is never updated with new rows. Never use CURRENT_DATE, CURRENT_TIMESTAMP, NOW(), or "
+    "any other reference to today's real-world date when resolving a relative time phrase "
+    "(for example 'this month', 'last quarter', 'recent', 'year to date'). Instead, always "
+    "compute MAX(order_purchase_timestamp) from the orders table within the same query and "
+    "treat that value as the effective 'today' for any such relative time calculation."
+    "\n\nDatabase schema:\n{schema}"
 )
 
 SUMMARY_SYSTEM_PROMPT = (
@@ -692,9 +718,9 @@ def ask_clarification_node(state: AgentState) -> dict[str, Any]:
 def build_graph():
     graph = StateGraph(AgentState)
     graph.add_node("ingest_schema", ingest_schema_node)
-    graph.add_node("generate_sql", generate_sql_node)
+    graph.add_node("generate_sql", generate_sql_node, retry_policy=LLM_RETRY_POLICY)
     graph.add_node("execute_sql", execute_sql_node)
-    graph.add_node("synthesize", synthesize_output_node)
+    graph.add_node("synthesize", synthesize_output_node, retry_policy=LLM_RETRY_POLICY)
     graph.add_node("handle_failure", handle_failure_node)
     graph.add_node("ask_clarification", ask_clarification_node)
 
@@ -743,7 +769,7 @@ def run_agent(
 def build_drilldown_graph():
     graph = StateGraph(AgentState)
     graph.add_node("ingest_schema", ingest_schema_node)
-    graph.add_node("generate_sql", generate_sql_node)
+    graph.add_node("generate_sql", generate_sql_node, retry_policy=LLM_RETRY_POLICY)
     graph.add_node("execute_sql", execute_sql_node)
     graph.add_node("ask_clarification", ask_clarification_node)
 

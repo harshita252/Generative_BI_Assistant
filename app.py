@@ -12,7 +12,7 @@ import streamlit.components.v1 as components
 
 from agent import (
     AgentState,
-    GEMINI_MODEL,
+    OPENROUTER_MODEL,
     MAX_HISTORY_TURNS,
     MAX_RETRIES,
     PG_DB,
@@ -57,6 +57,7 @@ ICONS = {
     "database": '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
     "template": '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>',
     "settings": '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+    "filter": '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M7 12h10M10 19h4"/></svg>',
     "plus": '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>',
     "revenue": '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>',
     "orders": '<svg width="{s}" height="{s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2l1.5 4h9L18 2M4 6h16l-1.5 13a2 2 0 01-2 1.8H7.5a2 2 0 01-2-1.8L4 6z"/></svg>',
@@ -264,10 +265,27 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 }
 
 [data-testid="stChatInput"] {
+    background: transparent !important;
+}
+[data-testid="stChatInput"] > div {
     border-radius: 16px !important;
-    border: 1px solid rgba(255,255,255,0.08) !important;
-    background: rgba(17,24,39,0.55) !important;
-    backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(22,101,52,0.4) !important;
+    background: transparent !important;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 18px rgba(22,101,52,0.12);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+[data-testid="stChatInput"] > div:focus-within {
+    border-color: rgba(22,101,52,0.85) !important;
+    box-shadow: 0 0 28px rgba(22,101,52,0.28) !important;
+}
+[data-testid="stChatInputTextArea"] {
+    background: transparent !important;
+    color: var(--color-text) !important;
+    outline: none !important;
+}
+[data-testid="stChatInputTextArea"]::placeholder {
+    color: var(--color-text-secondary) !important;
 }
 
 .stButton button, .stDownloadButton button {
@@ -283,22 +301,65 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     box-shadow: 0 8px 18px rgba(79,70,229,0.3);
 }
 
-[data-testid="stSidebar"] .stButton button {
+[data-testid="stSidebar"] .stButton button:not([kind="primary"]) {
     background: rgba(255,255,255,0.03) !important;
     border: 1px solid var(--color-border) !important;
+    border-left: 3px solid transparent !important;
     color: var(--color-text) !important;
     text-align: left !important;
     font-weight: 500 !important;
+    border-radius: 10px !important;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease !important;
 }
-[data-testid="stSidebar"] .stButton button:hover {
-    background: rgba(79,70,229,0.16) !important;
-    border-color: rgba(79,70,229,0.4) !important;
+[data-testid="stSidebar"] .stButton button:not([kind="primary"]):hover {
+    background: rgba(22,101,52,0.18) !important;
+    border-color: rgba(22,101,52,0.45) !important;
+    border-left: 3px solid var(--color-accent) !important;
+    transform: translateX(2px);
+}
+[data-testid="stSidebar"] .stButton button[kind="primary"] {
+    box-shadow: 0 0 16px rgba(22,101,52,0.35);
 }
 
 [data-testid="stExpander"] {
     border-radius: 14px !important;
     border: 1px solid var(--color-border) !important;
     background: rgba(255,255,255,0.02) !important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] {
+    background: rgba(255,255,255,0.025) !important;
+    border: 1px solid var(--color-border) !important;
+    margin-bottom: 8px;
+    transition: border-color 0.18s ease;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"]:hover {
+    border-color: rgba(22,101,52,0.4) !important;
+}
+[data-testid="stSidebar"] summary {
+    font-weight: 600 !important;
+    font-size: 13.5px !important;
+}
+
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-baseweb="input"] input,
+[data-testid="stSidebar"] [data-testid="stDateInput"] input {
+    background: linear-gradient(135deg, rgba(79,70,229,0.10), rgba(22,101,52,0.10)), rgba(17,24,39,0.6) !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: 10px !important;
+    color: var(--color-text) !important;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+[data-testid="stSidebar"] [data-baseweb="select"] > div:hover,
+[data-testid="stSidebar"] [data-baseweb="input"] input:hover,
+[data-testid="stSidebar"] [data-testid="stDateInput"] input:hover,
+[data-testid="stSidebar"] [data-baseweb="select"] > div:focus-within,
+[data-testid="stSidebar"] [data-testid="stDateInput"] input:focus {
+    border-color: rgba(22,101,52,0.55) !important;
+    box-shadow: 0 0 12px rgba(22,101,52,0.2) !important;
+}
+[data-testid="stSidebar"] [data-baseweb="tag"] {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent)) !important;
+    border-radius: 8px !important;
 }
 
 [data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; border: 1px solid var(--color-border); }
@@ -386,7 +447,7 @@ def render_top_nav() -> None:
             <div class="topnav-right">
                 <span class="badge badge-muted">{icon('gauge', 13)} {html.escape(ENVIRONMENT_LABEL)}</span>
                 <span class="badge badge-primary">{icon('database', 13)} {html.escape(PG_DB)}</span>
-                <span class="badge badge-success">{icon('sparkles', 13)} {html.escape(GEMINI_MODEL)}</span>
+                <span class="badge badge-success">{icon('sparkles', 13)} {html.escape(OPENROUTER_MODEL)}</span>
                 <div class="topnav-avatar" title="Analyst">AN</div>
             </div>
         </div>
@@ -439,78 +500,23 @@ def render_sidebar() -> None:
             unsafe_allow_html=True,
         )
 
-        if st.button(f"New Chat", key="new_chat_btn", use_container_width=True):
+        if st.button(
+            "New Chat",
+            key="new_chat_btn",
+            use_container_width=True,
+            type="primary",
+            icon=":material/edit_square:",
+        ):
             st.session_state.messages = []
             st.session_state.conversation_history = []
             st.session_state.drilldown_cache = {}
             st.toast("Started a new chat", icon="✨")
             st.rerun()
 
-        st.markdown(
-            f'<div class="sidebar-section-title">{icon("history", 12)} Chat History</div>',
-            unsafe_allow_html=True,
-        )
-        past_questions = [m for m in st.session_state.messages if m["role"] == "user"]
-        if not past_questions:
-            st.caption("No questions yet this session.")
-        else:
-            for entry in past_questions[-8:][::-1]:
-                label = entry["content"][:42] + ("..." if len(entry["content"]) > 42 else "")
-                if st.button(label, key=f"history_{entry['id']}", use_container_width=True):
-                    st.session_state.pending_question = entry["content"]
-                    st.rerun()
+        st.divider()
 
         st.markdown(
-            f'<div class="sidebar-section-title">{icon("bookmark", 12)} Saved Queries</div>',
-            unsafe_allow_html=True,
-        )
-        if not st.session_state.saved_queries:
-            st.caption("Save a response to pin it here.")
-        else:
-            for index, saved in enumerate(st.session_state.saved_queries):
-                label = saved[:42] + ("..." if len(saved) > 42 else "")
-                if st.button(label, key=f"saved_{index}", use_container_width=True):
-                    st.session_state.pending_question = saved
-                    st.rerun()
-
-        st.markdown(
-            f'<div class="sidebar-section-title">{icon("chat", 12)} Sample Questions</div>',
-            unsafe_allow_html=True,
-        )
-        for index, question in enumerate(SAMPLE_QUESTIONS):
-            if st.button(question, key=f"sample_{index}", use_container_width=True):
-                st.session_state.pending_question = question
-                st.rerun()
-
-        st.markdown(
-            f'<div class="sidebar-section-title">{icon("template", 12)} Query Templates</div>',
-            unsafe_allow_html=True,
-        )
-        for index, (label, question) in enumerate(QUERY_TEMPLATES):
-            if st.button(label, key=f"template_{index}", use_container_width=True):
-                st.session_state.pending_question = question
-                st.rerun()
-
-        st.markdown(
-            f'<div class="sidebar-section-title">{icon("database", 12)} Database Schema</div>',
-            unsafe_allow_html=True,
-        )
-        with st.expander("View live schema"):
-            st.code(load_schema_overview(), language="text")
-
-        st.markdown(
-            f'<div class="sidebar-section-title">{icon("settings", 12)} Settings</div>',
-            unsafe_allow_html=True,
-        )
-        with st.expander("Assistant configuration"):
-            st.caption(f"Model: {GEMINI_MODEL}")
-            st.caption(f"Database: {PG_DB}")
-            st.caption(f"Self-correction retry limit: {MAX_RETRIES}")
-            st.caption(f"Conversation memory: {MAX_HISTORY_TURNS} turns")
-            st.caption(f"Answer cache TTL: {ANSWER_CACHE_TTL_SECONDS // 60} minutes")
-
-        st.markdown(
-            f'<div class="sidebar-section-title">Filters</div>',
+            f'<div class="sidebar-section-title">{icon("filter", 12)} Filters</div>',
             unsafe_allow_html=True,
         )
         st.multiselect("State", options=sorted(filter_metadata["customer_states"]), key="selected_states")
@@ -527,6 +533,79 @@ def render_sidebar() -> None:
             key="selected_date_range",
         )
         st.selectbox("Compare to", options=list(COMPARISON_MODE_OPTIONS.keys()), key="comparison_mode_label")
+
+        st.divider()
+
+        st.markdown(
+            f'<div class="sidebar-section-title">{icon("chat", 12)} Sample Questions</div>',
+            unsafe_allow_html=True,
+        )
+        for index, question in enumerate(SAMPLE_QUESTIONS):
+            if st.button(
+                question,
+                key=f"sample_{index}",
+                use_container_width=True,
+                icon=":material/lightbulb:",
+            ):
+                st.session_state.pending_question = question
+                st.rerun()
+
+        st.divider()
+
+        with st.expander("Saved Queries", icon=":material/bookmark:"):
+            if not st.session_state.saved_queries:
+                st.caption("Save a response to pin it here.")
+            else:
+                for index, saved in enumerate(st.session_state.saved_queries):
+                    label = saved[:42] + ("..." if len(saved) > 42 else "")
+                    if st.button(
+                        label,
+                        key=f"saved_{index}",
+                        use_container_width=True,
+                        icon=":material/bookmark:",
+                    ):
+                        st.session_state.pending_question = saved
+                        st.rerun()
+
+        st.markdown(
+            f'<div class="sidebar-section-title">{icon("history", 12)} Chat History</div>',
+            unsafe_allow_html=True,
+        )
+        past_questions = [m for m in st.session_state.messages if m["role"] == "user"]
+        if not past_questions:
+            st.caption("No questions yet this session.")
+        else:
+            for entry in past_questions[-8:][::-1]:
+                label = entry["content"][:42] + ("..." if len(entry["content"]) > 42 else "")
+                if st.button(
+                    label,
+                    key=f"history_{entry['id']}",
+                    use_container_width=True,
+                    icon=":material/history:",
+                ):
+                    st.session_state.pending_question = entry["content"]
+                    st.rerun()
+
+        with st.expander("Query Templates", icon=":material/description:"):
+            for index, (label, question) in enumerate(QUERY_TEMPLATES):
+                if st.button(
+                    label,
+                    key=f"template_{index}",
+                    use_container_width=True,
+                    icon=":material/description:",
+                ):
+                    st.session_state.pending_question = question
+                    st.rerun()
+
+        with st.expander("Database Schema", icon=":material/schema:"):
+            st.code(load_schema_overview(), language="text")
+
+        with st.expander("Settings", icon=":material/settings:"):
+            st.caption(f"Model: {OPENROUTER_MODEL}")
+            st.caption(f"Database: {PG_DB}")
+            st.caption(f"Self-correction retry limit: {MAX_RETRIES}")
+            st.caption(f"Conversation memory: {MAX_HISTORY_TURNS} turns")
+            st.caption(f"Answer cache TTL: {ANSWER_CACHE_TTL_SECONDS // 60} minutes")
 
 
 def render_hero() -> None:
