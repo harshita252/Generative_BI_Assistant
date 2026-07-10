@@ -28,6 +28,7 @@ PG_PORT = os.getenv("PG_PORT", "5432")
 PG_DB = os.getenv("PG_DB", "olist_warehouse")
 PG_READONLY_USER = os.getenv("PG_READONLY_USER", "olist_readonly")
 PG_READONLY_PASSWORD = os.getenv("PG_READONLY_PASSWORD", "change_me_readonly")
+PG_SSLMODE = os.getenv("PG_SSLMODE", "")
 
 MAX_RETRIES = int(os.getenv("MAX_RETRIES", "3"))
 MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "5"))
@@ -35,6 +36,7 @@ MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "5"))
 DATABASE_URL = (
     f"postgresql+psycopg2://{PG_READONLY_USER}:{PG_READONLY_PASSWORD}"
     f"@{PG_HOST}:{PG_PORT}/{PG_DB}"
+    + (f"?sslmode={PG_SSLMODE}" if PG_SSLMODE else "")
 )
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5, max_overflow=10)
 

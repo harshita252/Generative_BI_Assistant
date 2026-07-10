@@ -22,6 +22,7 @@ PG_ADMIN_USER = os.getenv("PG_ADMIN_USER", "postgres")
 PG_ADMIN_PASSWORD = os.getenv("PG_ADMIN_PASSWORD", "postgres")
 PG_READONLY_USER = os.getenv("PG_READONLY_USER", "olist_readonly")
 PG_READONLY_PASSWORD = os.getenv("PG_READONLY_PASSWORD", "change_me_readonly")
+PG_SSLMODE = os.getenv("PG_SSLMODE", "")
 DATA_DIR = Path(os.getenv("DATA_DIR", "./data"))
 
 FILE_TABLE_MAP: dict[str, tuple[str, list[str]]] = {
@@ -69,13 +70,26 @@ FOREIGN_KEYS: list[tuple[str, list[str], str, list[str]]] = [
 
 
 def ensure_database_exists() -> None:
-    connection = psycopg2.connect(
+    connect_kwargs = dict(
         host=PG_HOST,
         port=PG_PORT,
         dbname="postgres",
         user=PG_ADMIN_USER,
         password=PG_ADMIN_PASSWORD,
     )
+    if PG_SSLMODE:
+        connect_kwargs["sslmode"] = PG_SSLMODE
+    try:
+        connection = psycopg2.connect(**connect_kwargs)
+    except psycopg2.OperationalError as exc:
+        logger.warning(
+            "Could not connect to the 'postgres' maintenance database to check/create "
+            "%s (%s). Assuming %s already exists, as it does on managed providers like Neon.",
+            PG_DB,
+            exc,
+            PG_DB,
+        )
+        return
     connection.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
     try:
         with connection.cursor() as cursor:

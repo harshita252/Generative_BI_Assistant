@@ -98,6 +98,29 @@ Both the SQL-generation and synthesis LLM calls are wrapped in a LangGraph `Retr
 exponential backoff, so transient `429` rate-limit responses from the free tier are retried
 automatically before surfacing as an error.
 
+## Deploying to production
+
+Streamlit needs a persistent process (not a serverless platform like Vercel), and the
+warehouse needs a reachable Postgres instance, so the deployment pairs
+[Streamlit Community Cloud](https://streamlit.io/cloud) (free, deploys straight from this
+GitHub repo) with a managed Postgres such as [Neon](https://neon.tech) (free tier).
+
+1. Create a Neon project. Use the default database it gives you (typically `neondb`) rather
+   than creating a new one — simpler, and avoids relying on `CREATE DATABASE` permissions
+   against a managed provider.
+2. Point `.env` at Neon (host/port/user/password from Neon's connection string) with
+   `PG_DB=neondb` and `PG_SSLMODE=require` (Neon mandates SSL), then run `python etl_loader.py`
+   once locally to load the warehouse into Neon.
+3. Push the repo to GitHub (already excludes `.env` and the CSVs via `.gitignore`).
+4. On Streamlit Community Cloud, create a new app pointed at this repo/branch and `app.py`.
+5. In the app's "Secrets" settings, paste the same key/value pairs as your local `.env`
+   (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `PG_HOST`, `PG_PORT`, `PG_DB=neondb`,
+   `PG_READONLY_USER`, `PG_READONLY_PASSWORD`, `PG_SSLMODE=require`) as flat TOML
+   `KEY = "value"` lines — Streamlit Cloud exposes root-level secrets as environment variables
+   automatically, so no code changes are needed for `os.getenv` to pick them up.
+6. Deploy. Streamlit Cloud rebuilds from `requirements.txt` and restarts on every push to the
+   watched branch.
+
 ## Data note
 
 Olist's real order volume drops to near-zero in September–October 2018 — a genuine artifact
