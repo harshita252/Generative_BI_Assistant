@@ -1,0 +1,10 @@
+.env
+.env.local
+.streamlit/
+venv/
+__pycache__/
+*.pyc
+*.csv
+data/
+*.zip
+.claude/
