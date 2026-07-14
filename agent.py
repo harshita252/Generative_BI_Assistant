@@ -99,7 +99,14 @@ SQL_SYSTEM_PROMPT = (
     "any other reference to today's real-world date when resolving a relative time phrase "
     "(for example 'this month', 'last quarter', 'recent', 'year to date'). Instead, always "
     "compute MAX(order_purchase_timestamp) from the orders table within the same query and "
-    "treat that value as the effective 'today' for any such relative time calculation."
+    "treat that value as the effective 'today' for any such relative time calculation. "
+    "The products table has no product name field — only product_id, product_category_name, "
+    "product_name_lenght, product_description_lenght (the last two are integer character "
+    "counts, not text, and must never be selected or treated as a label), and physical "
+    "dimensions. Whenever a query's result rows represent individual products (product_id is "
+    "a selected or grouped-by column), also join product_category_name_translation and include "
+    "its English category column aliased exactly as product_category, alongside product_id, so "
+    "results remain human-readable."
     "\n\nDatabase schema:\n{schema}"
 )
 
@@ -108,7 +115,11 @@ SUMMARY_SYSTEM_PROMPT = (
     "concise executive bullet-point summary (4-6 bullets) that directly answers the business "
     "question. Use plain business language, cite concrete numbers from the data, and avoid "
     "mentioning SQL or databases. If precomputed comparison figures are provided in the user "
-    "message, use those exact figures rather than recalculating them yourself."
+    "message, use those exact figures rather than recalculating them yourself. When result rows "
+    "include both a product_id-style column and a product_category-style column, refer to each "
+    "product by its category plus a short distinguishing fragment of its ID (for example, 'a "
+    "Telefonia product, ID ending in f28b'), never the full raw ID string — this dataset has no "
+    "separate product name field."
 )
 
 
@@ -622,9 +633,29 @@ def build_chart_spec(df: pd.DataFrame) -> tuple[dict[str, Any], dict[str, str]]:
         figure = px.line(plot_df, x=datetime_columns[0], y=numeric_columns[0])
         axis_fields = {"x": datetime_columns[0], "y": numeric_columns[0], "chart_type": "line"}
     elif categorical_columns and numeric_columns:
+        id_column = next((c for c in categorical_columns if c.lower().endswith("_id")), None)
+        label_column = next(
+            (c for c in categorical_columns if c != id_column and "categor" in c.lower() and "english" in c.lower()),
+            None,
+        ) or next(
+            (c for c in categorical_columns if c != id_column and "categor" in c.lower()),
+            None,
+        )
+        x_column = id_column if id_column else categorical_columns[0]
         plot_df = df.sort_values(numeric_columns[0], ascending=False).head(20)
-        figure = px.bar(plot_df, x=categorical_columns[0], y=numeric_columns[0])
-        axis_fields = {"x": categorical_columns[0], "y": numeric_columns[0], "chart_type": "bar"}
+        figure = px.bar(plot_df, x=x_column, y=numeric_columns[0])
+        axis_fields = {"x": x_column, "y": numeric_columns[0], "chart_type": "bar"}
+        if id_column and label_column:
+            short_ids = plot_df[x_column].astype(str).str[-4:]
+            pretty_labels = plot_df[label_column].astype(str).str.replace("_", " ", regex=False).str.title()
+            display_labels = (pretty_labels + " (…" + short_ids + ")").tolist()
+            figure.update_xaxes(tickvals=plot_df[x_column].tolist(), ticktext=display_labels)
+            figure.update_traces(
+                customdata=list(zip(pretty_labels, short_ids)),
+                hovertemplate="%{customdata[0]} (…%{customdata[1]})<br>"
+                + numeric_columns[0]
+                + ": %{y}<extra></extra>",
+            )
     elif len(numeric_columns) >= 2:
         figure = px.scatter(df, x=numeric_columns[0], y=numeric_columns[1])
         axis_fields = {"x": numeric_columns[0], "y": numeric_columns[1], "chart_type": "scatter"}
